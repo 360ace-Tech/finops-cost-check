@@ -1,0 +1,48 @@
+name: Pipeline cost check
+description: Cost of each change, checked in your pipeline. Prices a Terraform or OpenTofu plan and keeps one comment on the pull request up to date.
+author: 360ace Technology Inc.
+branding:
+  icon: dollar-sign
+  color: blue
+inputs:
+  platform:
+    description: The address of your 360ace FinOps server (https://...).
+    required: true
+  plan-file:
+    description: The output of `terraform show -json plan.tfplan`.
+    default: plan.json
+  github-token:
+    description: Used only to write the pull-request comment. The job needs `pull-requests - write`; without it, or on a fork, the Job Summary alone has the result.
+    default: ${{ github.token }}
+  build-minutes:
+    description: Set to "true" to add this run's build minutes (numbers per runner type) to the check. The job needs `actions - read`. The job token is read by a script of this action only, to list the run's jobs; finops gets five numbers and no token. Off by default.
+    default: "false"
+  pair-code:
+    description: The one-time code from Connectors, for the very first run of a new repository. Leave empty afterwards.
+    default: ""
+  cli-url:
+    description: The pinned finops release (src/lib/ci-workflow.ts CLI_RELEASE keeps the two equal).
+    default: https://github.com/360ace-Tech/finops-cost-check/releases/download/v0.1.0/finops.cjs
+  cli-sha256:
+    description: The SHA-256 of that file. The all-zero value means "not published yet".
+    default: "21c451b14cdcc894d5090c9b93965b315f3588767ab89afe8cc33cf074a6d91e"
+runs:
+  using: composite
+  steps:
+    - name: Install finops (pinned release, checksum checked before it runs)
+      id: install
+      shell: bash
+      continue-on-error: true
+      env:
+        FINOPS_CLI_URL: ${{ inputs.cli-url }}
+        FINOPS_CLI_SHA256: ${{ inputs.cli-sha256 }}
+      run: bash "${{ github.action_path }}/install.sh"
+    - name: Pipeline cost check
+      shell: bash
+      env:
+        FINOPS_PLATFORM: ${{ inputs.platform }}
+        FINOPS_PLAN: ${{ inputs.plan-file }}
+        FINOPS_PAIR_CODE: ${{ inputs.pair-code }}
+        FINOPS_COMMENT_TOKEN: ${{ inputs.github-token }}
+        FINOPS_BUILD_MINUTES_ON: ${{ inputs.build-minutes }}
+      run: bash "${{ github.action_path }}/run.sh"
